@@ -25,6 +25,7 @@ new class extends Component
     public string $customerName = '';
     public string $whatsapp = '';
     public string $deliveryAddress = '';
+    public bool $editingProfile = false;
     public string $pickupDate = '';
     public string $pickupSlot = '';
     public bool $showAllSlots = false;
@@ -50,6 +51,20 @@ new class extends Component
 
         $this->idempotencyKey = (string) Str::uuid();
 
+        /** @var array<string, mixed>|null $savedProfile */
+        $savedProfile = session('checkout_saved_profile');
+        if (is_array($savedProfile)) {
+            if ($this->customerName === '' && is_string($savedProfile['name'] ?? null)) {
+                $this->customerName = $savedProfile['name'];
+            }
+            if ($this->whatsapp === '' && is_string($savedProfile['whatsapp'] ?? null)) {
+                $this->whatsapp = $savedProfile['whatsapp'];
+            }
+            if ($this->deliveryAddress === '' && is_string($savedProfile['address'] ?? null)) {
+                $this->deliveryAddress = $savedProfile['address'];
+            }
+        }
+
         $user = auth()->user();
         if ($user !== null) {
             if ($this->customerName === '' && is_string($user->name)) {
@@ -63,12 +78,68 @@ new class extends Component
             }
         }
 
+        $this->editingProfile = $this->customerName === ''
+            || $this->whatsapp === ''
+            || ($this->serviceMode === CheckoutDetails::DELIVERY && $this->deliveryAddress === '');
+
         /** @var array<int, string>|null $keys */
         $keys = session('checkout_line_keys');
         $this->selectedLineKeys = is_array($keys) && $keys !== [] ? $keys : null;
 
         if ($this->activeLines === []) {
             $this->redirect($this->shopSlug !== '' ? route('customer.home', ['shop' => $this->shopSlug]) : url('/'));
+        }
+    }
+
+    public function startEditProfile(): void
+    {
+        $this->editingProfile = true;
+    }
+
+    public function saveProfile(): void
+    {
+        $this->validate([
+            'customerName' => ['required', 'string', 'max:60'],
+            'whatsapp' => ['required', 'string', 'regex:/^(\+?62|0)8[\d\s\-]{7,14}$/'],
+            'deliveryAddress' => ['required_if:serviceMode,delivery', 'nullable', 'string', 'max:255'],
+        ], [
+            'whatsapp.regex' => 'Nomor WhatsApp tidak valid (contoh: 0812-3456-7890).',
+            'deliveryAddress.required_if' => 'Alamat pengiriman wajib diisi.',
+        ]);
+
+        $this->persistSavedProfile();
+        $this->editingProfile = false;
+    }
+
+    private function persistSavedProfile(): void
+    {
+        $name = trim(strip_tags($this->customerName));
+        $whatsapp = CheckoutDetails::normalizeWhatsapp($this->whatsapp);
+        $address = trim(strip_tags($this->deliveryAddress));
+
+        session([
+            'checkout_saved_profile' => [
+                'name' => $name,
+                'whatsapp' => $whatsapp,
+                'address' => $address,
+            ],
+        ]);
+
+        $user = auth()->user();
+        if ($user !== null) {
+            $updates = [];
+            if ($name !== '') {
+                $updates['name'] = $name;
+            }
+            if ($whatsapp !== '') {
+                $updates['phone_e164'] = $whatsapp;
+            }
+            if ($address !== '') {
+                $updates['address'] = $address;
+            }
+            if ($updates !== []) {
+                $user->forceFill($updates)->save();
+            }
         }
     }
 
@@ -218,6 +289,10 @@ new class extends Component
             ? CheckoutDetails::PICKUP
             : CheckoutDetails::DELIVERY;
 
+        if ($this->serviceMode === CheckoutDetails::DELIVERY && $this->deliveryAddress === '') {
+            $this->editingProfile = true;
+        }
+
         if ($this->serviceMode === CheckoutDetails::PICKUP &&$this->pickupDate === '') {
             $this->pickupDate =$this->days[0]['date'] ?? '';
         }
@@ -278,6 +353,8 @@ new class extends Component
             'deliveryAddress.required_if' => 'Alamat pengiriman wajib diisi.',
             'pickupSlot.required_if' => 'Pilih slot waktu ambil.',
         ]);
+
+        $this->persistSavedProfile();
 
         $details = new CheckoutDetails($this->serviceMode,
             trim(strip_tags($this->customerName)),
@@ -463,30 +540,55 @@ new class extends Component
 
             {{-- Identitas Ringkas --}}
             <section>
-                <h3 class="mb-3 text-xs font-bold uppercase tracking-wider text-zinc-500">Identitas Pemesan</h3>
-
-                <div>
-                    <label for="customerName" class="text-xs font-semibold text-zinc-700 dark:text-zinc-300">Nama Lengkap</label>
-                    <input id="customerName" type="text" wire:model="customerName" maxlength="60" autocomplete="name" placeholder="Masukkan nama lengkap"
-                        class="mt-1.5 block w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm font-medium text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100" />
-                    @error('customerName')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                <div class="mb-3 flex items-center justify-between">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-500">Identitas Pemesan</h3>
+                    @if (! $editingProfile)
+                        <button type="button" wire:click="startEditProfile"
+                            class="text-xs font-bold text-emerald-700 hover:text-emerald-800 hover:underline dark:text-emerald-400">
+                            Ubah
+                        </button>
+                    @endif
                 </div>
 
-                <div class="mt-3.5">
-                    <label for="whatsapp" class="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                        Nomor WhatsApp <span class="font-normal text-zinc-400">(untuk notifikasi pesanan)</span>
-                    </label>
-                    <input id="whatsapp" type="tel" wire:model="whatsapp" inputmode="tel" autocomplete="tel" placeholder="0812-3456-7890"
-                        class="mt-1.5 block w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm font-medium text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100" />
-                    @error('whatsapp')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
-                </div>
+                @if (! $editingProfile)
+                    <div class="space-y-1 rounded-xl border border-zinc-200 bg-zinc-50/70 p-3.5 text-sm dark:border-zinc-800 dark:bg-zinc-950/60">
+                        <p class="font-bold text-zinc-900 dark:text-zinc-100">{{ $customerName }}</p>
+                        <p class="text-xs text-zinc-600 dark:text-zinc-400">{{ $whatsapp }}</p>
+                        @if ($serviceMode === 'delivery')
+                            <p class="pt-1 text-xs text-zinc-700 dark:text-zinc-300">{{ $deliveryAddress }}</p>
+                        @endif
+                    </div>
+                @else
+                    <div>
+                        <label for="customerName" class="text-xs font-semibold text-zinc-700 dark:text-zinc-300">Nama Lengkap</label>
+                        <input id="customerName" type="text" wire:model="customerName" maxlength="60" autocomplete="name" placeholder="Masukkan nama lengkap"
+                            class="mt-1.5 block w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm font-medium text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100" />
+                        @error('customerName')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                    </div>
 
-                @if ($serviceMode === 'delivery')
                     <div class="mt-3.5">
-                        <label for="deliveryAddress" class="text-xs font-semibold text-zinc-700 dark:text-zinc-300">Alamat Pengiriman</label>
-                        <textarea id="deliveryAddress" wire:model="deliveryAddress" rows="2" placeholder="Jalan, nomor rumah, patokan..."
-                            class="mt-1.5 block w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm font-medium text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"></textarea>
-                        @error('deliveryAddress')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                        <label for="whatsapp" class="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                            Nomor WhatsApp <span class="font-normal text-zinc-400">(untuk notifikasi pesanan)</span>
+                        </label>
+                        <input id="whatsapp" type="tel" wire:model="whatsapp" inputmode="tel" autocomplete="tel" placeholder="0812-3456-7890"
+                            class="mt-1.5 block w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm font-medium text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100" />
+                        @error('whatsapp')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                    </div>
+
+                    @if ($serviceMode === 'delivery')
+                        <div class="mt-3.5">
+                            <label for="deliveryAddress" class="text-xs font-semibold text-zinc-700 dark:text-zinc-300">Alamat Pengiriman</label>
+                            <textarea id="deliveryAddress" wire:model="deliveryAddress" rows="2" placeholder="Jalan, nomor rumah, patokan..."
+                                class="mt-1.5 block w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm font-medium text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"></textarea>
+                            @error('deliveryAddress')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                        </div>
+                    @endif
+
+                    <div class="mt-3 flex justify-end">
+                        <button type="button" wire:click="saveProfile"
+                            class="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-700">
+                            Simpan
+                        </button>
                     </div>
                 @endif
             </section>
