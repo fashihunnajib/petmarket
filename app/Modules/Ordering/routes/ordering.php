@@ -21,7 +21,7 @@ PortalRoutes::customer(function (): void {
         return view('ordering::checkout-page', [
             'shopSlug' => (string) $request->route('shop', ''),
         ]);
-    })->name('checkout');
+    })->middleware('auth')->name('checkout');
 });
 
 Route::middleware('web')->group(function (): void {
@@ -62,7 +62,7 @@ Route::middleware('web')->group(function (): void {
         $shop = $product->tenant->slug ?? $product->tenant_id;
 
         return redirect()->route('customer.checkout', ['shop' => $shop]);
-    })->name('customer.checkout.direct');
+    })->middleware('auth')->name('customer.checkout.direct');
     Route::get('/pesanan-saya', CustomerOrderHistoryController::class)->name('ordering.history');
     Route::get('/pesanan/{order?}', OrderStatusController::class)->name('ordering.status');
 });

@@ -73,7 +73,22 @@ class FortifyServiceProvider extends ServiceProvider
                         ]);
                     }
 
-                    return redirect('/dashboard');
+                    // Login berasal dari halaman checkout toko.
+                    if (
+                        is_string($redirect) &&
+                        preg_match('#\A/toko/([a-zA-Z0-9-]+)/checkout\z#', $redirect, $matches)
+                    ) {
+                        return redirect()->route('customer.checkout', [
+                            'shop' => $matches[1],
+                        ]);
+                    }
+
+                    // Login berasal dari riwayat pesanan pelanggan.
+                    if ($redirect === '/pesanan-saya') {
+                        return redirect()->route('ordering.history');
+                    }
+
+                    return redirect()->intended('/dashboard');
                 }
             }
         );

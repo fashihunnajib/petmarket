@@ -40,13 +40,35 @@ new class extends Component
     public function mount(string $shopSlug = ''): void
     {
         $this->shopSlug = $shopSlug;
+
+        if (! auth()->check()) {
+            session()->flash('auth_notice', 'Silakan masuk terlebih dahulu untuk melanjutkan checkout.');
+            $this->redirectRoute('login', ['redirect' => $this->shopSlug !== '' ? '/toko/'.$this->shopSlug : '/']);
+
+            return;
+        }
+
         $this->idempotencyKey = (string) Str::uuid();
+
+        $user = auth()->user();
+        if ($user !== null) {
+            if ($this->customerName === '' && is_string($user->name)) {
+                $this->customerName = $user->name;
+            }
+            if ($this->whatsapp === '' && is_string($user->phone_e164)) {
+                $this->whatsapp = $user->phone_e164;
+            }
+            if ($this->deliveryAddress === '' && is_string($user->address)) {
+                $this->deliveryAddress = $user->address;
+            }
+        }
 
         /** @var array<int, string>|null $keys */
         $keys = session('checkout_line_keys');
-        $this->selectedLineKeys = is_array($keys) && $keys !== [] ?$keys : null;
+        $this->selectedLineKeys = is_array($keys) && $keys !== [] ? $keys : null;
 
-        if ($this->activeLines === []) {$this->redirect($this->shopSlug !== '' ? route('customer.home', ['shop' => $this->shopSlug]) : url('/'));
+        if ($this->activeLines === []) {
+            $this->redirect($this->shopSlug !== '' ? route('customer.home', ['shop' => $this->shopSlug]) : url('/'));
         }
     }
 
@@ -234,6 +256,12 @@ new class extends Component
 
     public function confirm()
     {
+        if (! auth()->check()) {
+            session()->flash('auth_notice', 'Silakan masuk terlebih dahulu untuk melanjutkan checkout.');
+
+            return $this->redirectRoute('login', ['redirect' => $this->shopSlug !== '' ? '/toko/'.$this->shopSlug : '/']);
+        }
+
         $session =$this->session();
         if ($session === null) {
             return $this->redirect(url('/'));

@@ -24,6 +24,10 @@ new class extends Component
 
     private function session(bool $autoCreate = false): ?CustomerSession
     {
+        if (! auth()->check()) {
+            return null;
+        }
+
         $resolver = app(ResolveCustomerSession::class);
         $current = $resolver->current(request());
 
@@ -36,6 +40,23 @@ new class extends Component
         }
 
         return null;
+    }
+
+    public function loginRedirectPath(): string
+    {
+        return $this->marketSlug !== '' ? '/toko/'.$this->marketSlug : '/';
+    }
+
+    private function requireAuth(): bool
+    {
+        if (auth()->check()) {
+            return true;
+        }
+
+        session()->flash('auth_notice', 'Silakan masuk terlebih dahulu untuk menambahkan produk ke keranjang dan checkout.');
+        $this->redirectRoute('login', ['redirect' => $this->loginRedirectPath()]);
+
+        return false;
     }
 
     private function syncSelectedKeys(): void
@@ -97,6 +118,10 @@ new class extends Component
     #[On('cart-add')]
     public function add(int $productId): void
     {
+        if (! $this->requireAuth()) {
+            return;
+        }
+
         $session = $this->session(true);
         if ($session === null) {
             return;
@@ -133,11 +158,19 @@ new class extends Component
 
     public function increment(string $lineKey): void
     {
+        if (! $this->requireAuth()) {
+            return;
+        }
+
         $this->changeBy($lineKey, 1);
     }
 
     public function decrement(string $lineKey): void
     {
+        if (! $this->requireAuth()) {
+            return;
+        }
+
         $this->changeBy($lineKey, -1);
     }
 
@@ -164,6 +197,10 @@ new class extends Component
 
     public function remove(string $lineKey): void
     {
+        if (! $this->requireAuth()) {
+            return;
+        }
+
         $session = $this->session(false);
         if ($session === null) {
             return;
@@ -176,12 +213,20 @@ new class extends Component
 
     public function checkoutSingle(string $lineKey): void
     {
+        if (! $this->requireAuth()) {
+            return;
+        }
+
         $this->selectedKeys = [$lineKey];
         $this->proceedCheckout();
     }
 
     public function proceedCheckout(): void
     {
+        if (! $this->requireAuth()) {
+            return;
+        }
+
         $session = $this->session(false);
         if ($session === null || $this->cart === null) {
             return;
@@ -219,7 +264,27 @@ new class extends Component
         <div class="m-4 rounded-lg bg-red-100 px-3 py-2 text-sm font-medium text-red-800 dark:bg-red-900/40 dark:text-red-300" role="alert">{{ $message }}</div>
     @enderror
 
-    @if (! $this->cart)
+    @guest
+        <div class="p-4">
+            <x-empty-state
+                title="Masuk untuk mulai berbelanja"
+                description="Silakan login terlebih dahulu untuk memasukkan produk ke keranjang dan melanjutkan checkout."
+            >
+                <x-slot:action>
+                    <div class="flex flex-wrap items-center justify-center gap-2">
+                        <a href="{{ route('login', ['redirect' => $this->loginRedirectPath()]) }}"
+                           class="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-700">
+                            Masuk Sekarang
+                        </a>
+                        <a href="{{ route('register') }}"
+                           class="rounded-xl border border-zinc-300 px-4 py-2 text-xs font-bold text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800">
+                            Daftar Akun
+                        </a>
+                    </div>
+                </x-slot:action>
+            </x-empty-state>
+        </div>
+    @elseif (! $this->cart)
         <div class="p-4"><x-empty-state title="Belum ada sesi" description="Tambahkan produk dari katalog untuk mulai berbelanja." /></div>
     @elseif ($this->cart->isEmpty())
         <div class="p-4"><x-empty-state title="Keranjang kosong" description="Tambahkan produk dari katalog toko." /></div>
@@ -323,10 +388,17 @@ new class extends Component
     @endif
 
     <div class="p-4">
-        <button type="button" wire:click="proceedCheckout" @disabled(! $this->selectedSummary['orderable']) data-test="checkout-button"
-            class="flex min-h-12 w-full items-center justify-between gap-2 rounded-lg bg-emerald-600 px-4 text-sm font-bold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-600">
-            <span>Checkout ({{ $this->selectedSummary['count'] }})</span>
-            <span class="whitespace-nowrap">Rp{{ number_format($this->selectedSummary['grand_total'], 0, ',', '.') }}</span>
-        </button>
+        @auth
+            <button type="button" wire:click="proceedCheckout" @disabled(! $this->selectedSummary['orderable']) data-test="checkout-button"
+                class="flex min-h-12 w-full items-center justify-between gap-2 rounded-lg bg-emerald-600 px-4 text-sm font-bold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-600">
+                <span>Checkout ({{ $this->selectedSummary['count'] }})</span>
+                <span class="whitespace-nowrap">Rp{{ number_format($this->selectedSummary['grand_total'], 0, ',', '.') }}</span>
+            </button>
+        @else
+            <a href="{{ route('login', ['redirect' => $this->loginRedirectPath()]) }}" data-test="login-to-checkout"
+                class="flex min-h-12 w-full items-center justify-center rounded-lg bg-emerald-600 px-4 text-sm font-bold text-white transition hover:bg-emerald-700">
+                Masuk untuk Checkout
+            </a>
+        @endauth
     </div>
 </div>

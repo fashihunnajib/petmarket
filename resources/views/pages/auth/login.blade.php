@@ -5,6 +5,12 @@
 
         <x-auth-session-status class="text-center" :status="session('status')" />
 
+        @if (session('auth_notice'))
+            <div role="status" class="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200">
+                {{ session('auth_notice') }}
+            </div>
+        @endif
+
         <x-passkey-verify />
 
         <form method="POST" action="{{ route('login.store') }}" class="flex flex-col gap-6">
