@@ -28,7 +28,7 @@ class TenantSuspendedMail extends Mailable
     public function content(): Content
     {
         /** @var view-string $view */
-        $view = 'emails.tenant-suspended';
+        $view = 'emails.tenant.suspended';
 
         return new Content(
             view: $view,
