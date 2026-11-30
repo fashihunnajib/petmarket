@@ -1,4 +1,6 @@
 <x-layouts.customer :title="'Toko: '.$shop">
+    @php($resolvedMarketSlug = $marketSlug ?? (string) request()->route('shop', 'demo'))
+    @php($loginUrl = route('login', ['redirect' => request()->getPathInfo()]))
     <div x-data="{ cartOpen: false }" @open-cart.window="cartOpen = true" class="w-full">
         <main class="mx-auto w-full max-w-6xl px-4 py-8 pb-24 sm:px-6">
             <div class="border-b border-zinc-200 pb-5 dark:border-zinc-800">
@@ -8,6 +10,22 @@
                 <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
                     Temukan produk yang tersedia di toko ini.
                 </p>
+
+                @guest
+                    <div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                        <span>
+                            Ingin berbelanja? Silakan <strong>Masuk</strong> atau <strong>Daftar</strong> terlebih dahulu untuk memasukkan produk ke keranjang dan melakukan checkout.
+                        </span>
+                        <div class="flex items-center gap-2">
+                            <a href="{{ $loginUrl }}" class="rounded-lg bg-emerald-600 px-3 py-1.5 font-bold text-white hover:bg-emerald-700">
+                                Masuk
+                            </a>
+                            <a href="{{ route('register') }}" class="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 font-bold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+                                Daftar
+                            </a>
+                        </div>
+                    </div>
+                @endguest
             </div>
 
             @if ($products->isEmpty())
@@ -63,26 +81,42 @@
                             </div>
 
                             <div class="grid grid-cols-2 gap-2 px-5 pb-5 pt-2">
-                                <button
-                                    type="button"
-                                    onclick="Livewire.dispatch('cart-add', { productId: {{ $product->id }} }); window.dispatchEvent(new CustomEvent('open-cart'));"
-                                    class="w-full rounded-xl border border-emerald-600 bg-white px-3 py-2.5 text-xs font-bold text-emerald-700 transition hover:bg-emerald-50 dark:bg-zinc-900 dark:text-emerald-400 dark:hover:bg-zinc-800"
-                                >
-                                    + Keranjang
-                                </button>
-
-                                <form method="POST" action="{{ route('customer.checkout.direct') }}">
-                                    @csrf
-                                    <input type="hidden" name="product_id" value="{{ $product->id }}">
-                                    <input type="hidden" name="quantity" value="1">
+                                @auth
                                     <button
-                                        type="submit"
-                                        @disabled(! $product->is_available || $product->stock_qty < 1)
-                                        class="w-full rounded-xl bg-emerald-600 px-3 py-2.5 text-xs font-bold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-600"
+                                        type="button"
+                                        onclick="Livewire.dispatch('cart-add', { productId: {{ $product->id }} }); window.dispatchEvent(new CustomEvent('open-cart'));"
+                                        class="w-full rounded-xl border border-emerald-600 bg-white px-3 py-2.5 text-xs font-bold text-emerald-700 transition hover:bg-emerald-50 dark:bg-zinc-900 dark:text-emerald-400 dark:hover:bg-zinc-800"
+                                    >
+                                        + Keranjang
+                                    </button>
+
+                                    <form method="POST" action="{{ route('customer.checkout.direct') }}">
+                                        @csrf
+                                        <input type="hidden" name="product_id" value="{{ $product->id }}">
+                                        <input type="hidden" name="quantity" value="1">
+                                        <button
+                                            type="submit"
+                                            @disabled(! $product->is_available || $product->stock_qty < 1)
+                                            class="w-full rounded-xl bg-emerald-600 px-3 py-2.5 text-xs font-bold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-600"
+                                        >
+                                            Beli
+                                        </button>
+                                    </form>
+                                @else
+                                    <a
+                                        href="{{ $loginUrl }}"
+                                        class="flex w-full items-center justify-center rounded-xl border border-emerald-600 bg-white px-3 py-2.5 text-xs font-bold text-emerald-700 transition hover:bg-emerald-50 dark:bg-zinc-900 dark:text-emerald-400 dark:hover:bg-zinc-800"
+                                    >
+                                        + Keranjang
+                                    </a>
+
+                                    <a
+                                        href="{{ $loginUrl }}"
+                                        class="flex w-full items-center justify-center rounded-xl bg-emerald-600 px-3 py-2.5 text-xs font-bold text-white transition hover:bg-emerald-700"
                                     >
                                         Beli
-                                    </button>
-                                </form>
+                                    </a>
+                                @endauth
                             </div>
                         </article>
                     @endforeach
@@ -122,7 +156,7 @@
                     </button>
                 </div>
 
-                <livewire:ordering::cart :marketSlug="$marketSlug ?? 'demo'" />
+                <livewire:ordering::cart :marketSlug="$resolvedMarketSlug" />
             </div>
         </div>
     </div>

@@ -3,6 +3,7 @@
 namespace App\Modules\Ordering\Services;
 
 use App\Models\CustomerSession;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Str;
@@ -14,7 +15,7 @@ class ResolveCustomerSession
         $token = $request->cookie('session_token') ?? $request->bearerToken();
         if (is_string($token) && $token !== '') {
             $session = $this->fromToken($token);
-            if ($session !== null) {
+            if ($session !== null && $this->isUsableByCurrentUser($session)) {
                 return $session;
             }
         }
@@ -24,10 +25,24 @@ class ResolveCustomerSession
             : session('customer_session_id');
 
         if ($sessionId) {
-            return CustomerSession::query()
+            $session = CustomerSession::query()
                 ->whereKey($sessionId)
                 ->where('status', 'active')
                 ->where('expires_at', '>', now())
+                ->first();
+
+            if ($session !== null && $this->isUsableByCurrentUser($session)) {
+                return $session;
+            }
+        }
+
+        $user = auth()->user();
+        if ($user instanceof User) {
+            return CustomerSession::query()
+                ->where('user_id', $user->id)
+                ->where('status', 'active')
+                ->where('expires_at', '>', now())
+                ->latest('id')
                 ->first();
         }
 
@@ -36,8 +51,16 @@ class ResolveCustomerSession
 
     public function resolveOrCreate(Request $request): CustomerSession
     {
+        $user = auth()->user();
+        $userId = $user instanceof User ? $user->id : null;
+
         $existing = $this->current($request);
         if ($existing !== null) {
+            if ($existing->user_id === null && $userId !== null) {
+                $existing->user_id = $userId;
+                $existing->save();
+            }
+
             if ($request->hasSession()) {
                 $request->session()->put('customer_session_id', $existing->id);
             }
@@ -48,6 +71,7 @@ class ResolveCustomerSession
         $plainToken = Str::random(32);
         $session = new CustomerSession;
         $session->forceFill([
+            'user_id' => $userId,
             'session_token_hash' => hash('sha256', $plainToken),
             'status' => 'active',
             'expires_at' => now()->addHours(4),
@@ -63,6 +87,17 @@ class ResolveCustomerSession
         }
 
         return $session;
+    }
+
+    private function isUsableByCurrentUser(CustomerSession $session): bool
+    {
+        if ($session->user_id === null || ! auth()->check()) {
+            return true;
+        }
+
+        $authId = auth()->id();
+
+        return is_numeric($authId) && (int) $session->user_id === (int) $authId;
     }
 
     public function fromToken(string $plainToken): ?CustomerSession

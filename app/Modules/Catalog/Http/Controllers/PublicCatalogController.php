@@ -26,6 +26,7 @@ class PublicCatalogController extends Controller
 
         return view('customer.home', [
             'shop' => $tenant->name,
+            'marketSlug' => $tenant->slug,
             'products' => $products,
         ]);
     }

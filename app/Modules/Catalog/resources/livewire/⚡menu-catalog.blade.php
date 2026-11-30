@@ -35,6 +35,13 @@ new class extends Component
      */
     public function add(int $productId): void
     {
+        if (! auth()->check()) {
+            session()->flash('auth_notice', 'Silakan masuk terlebih dahulu untuk menambahkan produk ke keranjang.');
+            $this->redirectRoute('login', ['redirect' => $this->marketSlug !== '' ? '/toko/'.$this->marketSlug : '/']);
+
+            return;
+        }
+
         $this->dispatch('cart-add', productId: $productId);
     }
 
@@ -151,10 +158,17 @@ new class extends Component
 
                         <div class="mt-4">
                             @if ($sellable)
-                                <button type="button" wire:click="add({{ $product->id }})"
-                                    class="min-h-9 w-full rounded-lg bg-zinc-900 px-3 py-2 text-xs font-bold text-white transition hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300">
-                                    + Tambah ke Keranjang
-                                </button>
+                                @auth
+                                    <button type="button" wire:click="add({{ $product->id }})"
+                                        class="min-h-9 w-full rounded-lg bg-zinc-900 px-3 py-2 text-xs font-bold text-white transition hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300">
+                                        + Tambah ke Keranjang
+                                    </button>
+                                @else
+                                    <a href="{{ route('login', ['redirect' => $marketSlug !== '' ? '/toko/'.$marketSlug : '/']) }}"
+                                        class="flex min-h-9 w-full items-center justify-center rounded-lg bg-zinc-900 px-3 py-2 text-xs font-bold text-white transition hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300">
+                                        + Tambah ke Keranjang
+                                    </a>
+                                @endauth
                             @else
                                 <span class="block w-full rounded-lg border border-zinc-300 py-1.5 text-center text-xs font-bold text-zinc-500">
                                     HABIS
