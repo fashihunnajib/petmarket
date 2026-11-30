@@ -17,25 +17,27 @@ Route::middleware(['auth', 'verified'])->group(function () {
         $user = auth()->user();
 
         if (! $user) {
-            return view('dashboard');
+            return redirect()->route('home');
         }
 
         if ($user->hasRole('admin')) {
             return redirect()->route('admin.dashboard');
         }
 
-        // Cari tenant_id milik user dari tabel user_tenant_roles
+        // Cari tenant milik user dari tabel user_tenant_roles yang tidak terhapus
         $tenantId = DB::table('user_tenant_roles')
-            ->where('user_id', $user->id)
-            ->value('tenant_id');
+            ->join('tenants', 'tenants.id', '=', 'user_tenant_roles.tenant_id')
+            ->where('user_tenant_roles.user_id', $user->id)
+            ->whereNull('tenants.deleted_at')
+            ->value('tenants.id');
 
-        if ($user->hasRole('tenant') || $tenantId) {
+        if ($tenantId) {
             /** @var Tenant|null $tenant */
-            $tenant = $tenantId ? Tenant::find($tenantId) : Tenant::first();
+            $tenant = Tenant::find($tenantId);
 
             if ($tenant) {
                 if ($tenant->status !== 'active') {
-                    return redirect()->route('tenant.register');
+                    return redirect()->route('buka-toko');
                 }
 
                 return redirect()->route('tenant.dashboard', [
@@ -44,7 +46,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
             }
         }
 
-        return view('dashboard');
+        // Customer biasa langsung diarahkan ke halaman utama katalog belanja
+        return redirect()->route('home');
     })->name('dashboard');
 });
 

@@ -4,6 +4,7 @@ namespace App\Modules\Admin\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Mail\TenantApprovedMail;
+use App\Mail\TenantSuspendedMail;
 use App\Models\Tenant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -214,7 +215,7 @@ class TenantController extends Controller
             // ... (isi transaksi tetap sama persis seperti milikmu) ...
         });
 
-        if ($previousStatus !== 'active' && $validated['status'] === 'active') {
+        if ($previousStatus !== $validated['status'] && in_array($validated['status'], ['active', 'suspended'], true)) {
             $owner = DB::table('user_tenant_roles')
                 ->join('users', 'users.id', '=', 'user_tenant_roles.user_id')
                 ->where('user_tenant_roles.tenant_id', $tenant->id)
@@ -222,13 +223,26 @@ class TenantController extends Controller
                 ->first();
 
             if ($owner && is_string($owner->email) && $owner->email !== '') {
+                $ownerName = (string) ($owner->name ?? 'Pemilik Toko');
+
                 try {
-                    Mail::to($owner->email)->send(
-                        new TenantApprovedMail($tenant, (string) ($owner->name ?? 'Pemilik Toko'))
-                    );
+                    if ($validated['status'] === 'active') {
+                        Mail::to($owner->email)->send(
+                            new TenantApprovedMail($tenant, $ownerName)
+                        );
+                        $mailInfo = " Email aktivasi terkirim ke {$owner->email}.";
+                    } elseif ($validated['status'] === 'suspended') {
+                        Mail::to($owner->email)->send(
+                            new TenantSuspendedMail($tenant, $ownerName)
+                        );
+                        $mailInfo = " Email penonaktifan terkirim ke {$owner->email}.";
+                    }
                 } catch (\Throwable $e) {
-                    Log::error('Gagal mengirim email aktivasi tenant: '.$e->getMessage());
+                    Log::error('Gagal mengirim email status tenant: '.$e->getMessage());
+                    $mailInfo = ' (Gagal kirim email: '.$e->getMessage().')';
                 }
+            } else {
+                $mailInfo = ' (Email pemilik toko tidak ditemukan).';
             }
         }
 
