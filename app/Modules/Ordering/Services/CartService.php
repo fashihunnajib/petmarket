@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Modules\Ordering\Data\CartLine;
 use App\Modules\Ordering\Data\CartView;
 use App\Modules\Ordering\Exceptions\CartException;
+use App\Support\Settings\PlatformSettings;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Redis;
@@ -22,6 +23,10 @@ final class CartService
     private const FALLBACK_TTL_SECONDS = 14400;
 
     public const NOTE_MAX_LENGTH = 200;
+
+    public function __construct(
+        private PlatformSettings $settings,
+    ) {}
 
     /**
      * @param  array<int, int>  $optionIds
@@ -178,6 +183,8 @@ final class CartService
         $subtotal = 0;
         $totalQty = 0;
         $hasBlockingIssues = false;
+        /** @var array<int, int> $tenantSubtotals */
+        $tenantSubtotals = [];
 
         foreach ($items as $item) {
             /** @var Product|null $product */
@@ -202,18 +209,19 @@ final class CartService
             $modifierTotal = 0;
             $lineTotal = ($unitPrice + $modifierTotal) * $qty;
 
-            if (! $available) {
-                $hasBlockingIssues = true;
-            } else {
-                $subtotal += $lineTotal;
-            }
-
             $totalQty += $qty;
 
             $tenantId = $product !== null ? (int) $product->tenant_id : (int) ($item['tenant_id'] ?? 0);
             $tenantName = $product !== null && $product->tenant !== null
                 ? (string) $product->tenant->name
                 : (string) ($item['tenant_name'] ?? 'Tenant');
+
+            if (! $available) {
+                $hasBlockingIssues = true;
+            } else {
+                $subtotal += $lineTotal;
+                $tenantSubtotals[$tenantId] = ($tenantSubtotals[$tenantId] ?? 0) + $lineTotal;
+            }
 
             $lines[] = new CartLine(
                 lineKey: (string) $item['line_key'],
@@ -233,8 +241,12 @@ final class CartService
             );
         }
 
-        $taxAmount = (int) round($subtotal * 0.10);
-        $serviceFeeAmount = (int) round($subtotal * 0.02);
+        $taxAmount = 0;
+        $serviceFeeAmount = 0;
+        foreach ($tenantSubtotals as $tenantSubtotal) {
+            $taxAmount += $this->settings->calculateTax($tenantSubtotal);
+            $serviceFeeAmount += $this->settings->calculateServiceFee($tenantSubtotal);
+        }
 
         return new CartView(
             lines: $lines,

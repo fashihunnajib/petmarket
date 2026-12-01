@@ -5,6 +5,7 @@ use App\Modules\Ordering\Data\CartView;
 use App\Modules\Ordering\Exceptions\CartException;
 use App\Modules\Ordering\Services\CartService;
 use App\Modules\Ordering\Services\ResolveCustomerSession;
+use App\Support\Settings\PlatformSettings;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -87,9 +88,22 @@ new class extends Component
     #[Computed]
     public function selectedSummary(): array
     {
+        $settings = app(PlatformSettings::class);
+        $taxLabel = $settings->formatPercent($settings->taxRatePercent());
+        $serviceFeeLabel = $settings->formatPercent($settings->serviceFeeRatePercent());
+
         $cart = $this->cart;
         if ($cart === null) {
-            return ['count' => 0, 'subtotal' => 0, 'tax' => 0, 'service_fee' => 0, 'grand_total' => 0, 'orderable' => false];
+            return [
+                'count' => 0,
+                'subtotal' => 0,
+                'tax' => 0,
+                'service_fee' => 0,
+                'grand_total' => 0,
+                'orderable' => false,
+                'tax_label' => $taxLabel,
+                'service_fee_label' => $serviceFeeLabel,
+            ];
         }
 
         $selectedLines = collect($cart->lines)->filter(
@@ -97,13 +111,29 @@ new class extends Component
         );
 
         if ($selectedLines->isEmpty()) {
-            return ['count' => 0, 'subtotal' => 0, 'tax' => 0, 'service_fee' => 0, 'grand_total' => 0, 'orderable' => false];
+            return [
+                'count' => 0,
+                'subtotal' => 0,
+                'tax' => 0,
+                'service_fee' => 0,
+                'grand_total' => 0,
+                'orderable' => false,
+                'tax_label' => $taxLabel,
+                'service_fee_label' => $serviceFeeLabel,
+            ];
         }
 
         $hasBlocked = $selectedLines->contains(fn ($line) => ! $line->available);
-        $subtotal = (int) $selectedLines->where('available', true)->sum('lineTotal');
-        $tax = (int) round($subtotal * 0.10);
-        $serviceFee = (int) round($subtotal * 0.02);
+        $availableLines = $selectedLines->where('available', true);
+        $subtotal = (int) $availableLines->sum('lineTotal');
+
+        $tax = 0;
+        $serviceFee = 0;
+        foreach ($availableLines->groupBy('tenantId') as $tenantLines) {
+            $tenantSubtotal = (int) $tenantLines->sum('lineTotal');
+            $tax += $settings->calculateTax($tenantSubtotal);
+            $serviceFee += $settings->calculateServiceFee($tenantSubtotal);
+        }
 
         return [
             'count' => (int) $selectedLines->sum('quantity'),
@@ -112,6 +142,8 @@ new class extends Component
             'service_fee' => $serviceFee,
             'grand_total' => $subtotal + $tax + $serviceFee,
             'orderable' => ! $hasBlocked && $subtotal > 0,
+            'tax_label' => $taxLabel,
+            'service_fee_label' => $serviceFeeLabel,
         ];
     }
 
@@ -369,11 +401,11 @@ new class extends Component
                 <dd class="font-semibold whitespace-nowrap">Rp{{ number_format($this->selectedSummary['subtotal'], 0, ',', '.') }}</dd>
             </div>
             <div class="flex items-center justify-between gap-2 px-3 py-2">
-                <dt class="text-zinc-600 dark:text-zinc-400">Pajak</dt>
+                <dt class="text-zinc-600 dark:text-zinc-400">Pajak ({{ $this->selectedSummary['tax_label'] }})</dt>
                 <dd class="font-semibold whitespace-nowrap">Rp{{ number_format($this->selectedSummary['tax'], 0, ',', '.') }}</dd>
             </div>
             <div class="flex items-center justify-between gap-2 px-3 py-2">
-                <dt class="text-zinc-600 dark:text-zinc-400">Biaya layanan</dt>
+                <dt class="text-zinc-600 dark:text-zinc-400">Biaya layanan ({{ $this->selectedSummary['service_fee_label'] }})</dt>
                 <dd class="font-semibold whitespace-nowrap">Rp{{ number_format($this->selectedSummary['service_fee'], 0, ',', '.') }}</dd>
             </div>
             <div class="flex items-center justify-between gap-2 border-t border-zinc-300 bg-zinc-50 px-3 py-2.5 text-base font-extrabold dark:border-zinc-700 dark:bg-zinc-800/60">

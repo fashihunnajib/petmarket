@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Mail\TenantApprovedMail;
 use App\Mail\TenantSuspendedMail;
 use App\Models\Tenant;
+use App\Support\Settings\PlatformSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -85,18 +86,33 @@ class TenantController extends Controller
         ]);
 
         $ownerEmailInfo = '';
+        $platformSettings = app(PlatformSettings::class);
 
-        DB::transaction(function () use ($validated, &$ownerEmailInfo): void {
+        DB::transaction(function () use ($validated, $platformSettings, &$ownerEmailInfo): void {
             // 1. Buat data toko (Tenant)
             $tenant = Tenant::create([
                 'name' => $validated['name'],
                 'code' => $validated['code'],
                 'slug' => $validated['slug'],
+                'tax_rate' => number_format($platformSettings->taxRate(), 4, '.', ''),
+                'service_fee_rate' => number_format($platformSettings->serviceFeeRate(), 4, '.', ''),
                 'latitude' => $validated['latitude'] ?? null,
                 'longitude' => $validated['longitude'] ?? null,
-                'max_delivery_radius_km' => 10,
+                'max_delivery_radius_km' => $platformSettings->maxDeliveryRadiusKm(),
                 'status' => $validated['status'],
             ]);
+
+            if (Schema::hasTable('commission_schemes')) {
+                $now = now();
+                DB::table('commission_schemes')->insert([
+                    'tenant_id' => $tenant->id,
+                    'commission_rate' => number_format($platformSettings->commissionRate(), 4, '.', ''),
+                    'valid_from' => $now,
+                    'valid_to' => null,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
 
             // 2. Buat saldo awal Rp 0 jika tabel tenant_balances tersedia
             if (Schema::hasTable('tenant_balances')) {
