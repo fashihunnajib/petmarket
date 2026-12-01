@@ -80,6 +80,9 @@ final class CheckoutService
         $serviceMode = $scheduledAt !== null
             ? CheckoutDetails::PICKUP
             : ($details !== null ? $details->serviceMode : CheckoutDetails::DELIVERY);
+
+        $isPickupAtStore = $serviceMode === CheckoutDetails::PICKUP;
+
         $plainToken = bin2hex(random_bytes(32));
         $tokenHash = hash('sha256', $plainToken);
         $authUserId = auth()->id();
@@ -93,6 +96,7 @@ final class CheckoutService
                 $tokenHash,
                 $scheduledAt,
                 $serviceMode,
+                $isPickupAtStore,
                 $details,
                 $userId
             ): Order {
@@ -113,13 +117,13 @@ final class CheckoutService
                     'customer_session_id' => $session->id,
                     'checkout_key' => $idempotencyKey,
                     'tracking_token_hash' => $tokenHash,
-                    'status' => 'awaiting_payment',
+                    'status' => $isPickupAtStore ? 'pending' : 'awaiting_payment',
                     'service_mode' => $serviceMode,
                     'subtotal_amount' => 0,
                     'tax_amount' => 0,
                     'service_fee_amount' => 0,
                     'grand_total_amount' => 0,
-                    'shipping_address' => $details?->deliveryAddress,
+                    'shipping_address' => $isPickupAtStore ? null : $details?->deliveryAddress,
                     'customer_snapshot' => $customerSnapshot,
                     'placed_at' => $placedAt,
                 ])->save();
@@ -133,7 +137,7 @@ final class CheckoutService
                     $rate = $commission !== null ? (float) $commission->commission_rate : 0.10;
                     $tenantSubtotal = array_sum(array_map(static fn (CartLine $l): int => $l->lineTotal, $lines));
                     $tenantTax = (int) round($tenantSubtotal * self::TAX_RATE);
-                    $tenantFee = (int) round($tenantSubtotal * self::SERVICE_FEE_RATE);
+                    $tenantFee = $isPickupAtStore ? 0 : (int) round($tenantSubtotal * self::SERVICE_FEE_RATE);
                     $commissionAmount = (int) round($tenantSubtotal * $rate);
                     $netAmount = $tenantSubtotal - $commissionAmount;
                     $tenantGrandTotal = $tenantSubtotal + $tenantTax + $tenantFee;
@@ -155,7 +159,7 @@ final class CheckoutService
                         'commission_amount' => $commissionAmount,
                         'net_amount' => $netAmount,
                         'grand_total_amount' => $tenantGrandTotal,
-                        'shipping_address' => $details?->deliveryAddress,
+                        'shipping_address' => $isPickupAtStore ? null : $details?->deliveryAddress,
                         'customer_snapshot' => $customerSnapshot,
                         'placed_at' => $placedAt,
                     ])->save();
@@ -240,11 +244,15 @@ final class CheckoutService
         }
 
         foreach ($line->modifiers as $modifier) {
+            if (! is_array($modifier)) {
+                continue;
+            }
+
             $now = now();
             DB::table('order_item_modifiers')->insert([
                 'order_item_id' => $item->id,
-                'name' => $modifier['name'],
-                'price_delta' => $modifier['price_delta'],
+                'name' => $modifier['name'] ?? '',
+                'price_delta' => $modifier['price_delta'] ?? 0,
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
