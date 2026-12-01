@@ -13,6 +13,7 @@ use App\Modules\Ordering\Data\CartLine;
 use App\Modules\Ordering\Data\CheckoutDetails;
 use App\Modules\Ordering\Data\CheckoutResult;
 use App\Modules\Ordering\Exceptions\CheckoutException;
+use App\Support\Settings\PlatformSettings;
 use Carbon\CarbonInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -21,13 +22,10 @@ use Illuminate\Support\Str;
 
 final class CheckoutService
 {
-    private const TAX_RATE = 0.10;
-
-    private const SERVICE_FEE_RATE = 0.02;
-
     public function __construct(
         private CartService $cart,
         private AuditLogger $audit,
+        private PlatformSettings $settings,
     ) {}
 
     /**
@@ -130,11 +128,15 @@ final class CheckoutService
 
                 foreach ($groups as $tenantId => $lines) {
                     $commission = $this->activeCommission($tenantId);
-                    $rate = $commission !== null ? (float) $commission->commission_rate : 0.10;
+                    $defaultRate = $this->settings->commissionRate();
+                    $rate = $commission !== null ? (float) $commission->commission_rate : $defaultRate;
+                    $rateSnapshot = $commission !== null
+                        ? (string) $commission->commission_rate
+                        : number_format($defaultRate, 4, '.', '');
                     $tenantSubtotal = array_sum(array_map(static fn (CartLine $l): int => $l->lineTotal, $lines));
-                    $tenantTax = (int) round($tenantSubtotal * self::TAX_RATE);
-                    $tenantFee = (int) round($tenantSubtotal * self::SERVICE_FEE_RATE);
-                    $commissionAmount = (int) round($tenantSubtotal * $rate);
+                    $tenantTax = $this->settings->calculateTax($tenantSubtotal);
+                    $tenantFee = $this->settings->calculateServiceFee($tenantSubtotal);
+                    $commissionAmount = $this->settings->calculateCommission($tenantSubtotal, $rate);
                     $netAmount = $tenantSubtotal - $commissionAmount;
                     $tenantGrandTotal = $tenantSubtotal + $tenantTax + $tenantFee;
 
@@ -148,7 +150,7 @@ final class CheckoutService
                         'commission_id' => $commission?->id,
                         'status' => $scheduledAt !== null ? 'scheduled' : 'pending',
                         'scheduled_at' => $scheduledAt,
-                        'commission_rate_snapshot' => $commission !== null ? $commission->commission_rate : '0.1000',
+                        'commission_rate_snapshot' => $rateSnapshot,
                         'subtotal_amount' => $tenantSubtotal,
                         'tax_amount' => $tenantTax,
                         'service_fee_amount' => $tenantFee,
@@ -262,9 +264,10 @@ final class CheckoutService
                 $query->whereNull('valid_from')->orWhere('valid_from', '<=', $now);
             })
             ->where(static function ($query) use ($now): void {
-                $query->whereNull('valid_to')->orWhere('valid_to', '>=', $now);
+                $query->whereNull('valid_to')->orWhere('valid_to', '>', $now);
             })
             ->orderByDesc('valid_from')
+            ->orderByDesc('id')
             ->first();
     }
 

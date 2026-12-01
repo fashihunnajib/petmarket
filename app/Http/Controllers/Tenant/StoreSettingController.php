@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Tenant;
 
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
+use App\Support\Settings\PlatformSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,19 +15,20 @@ use Illuminate\View\View;
 
 class StoreSettingController extends Controller
 {
-    public function index(Tenant $tenant): View
+    public function index(Tenant $tenant, PlatformSettings $platformSettings): View
     {
         $tenant->loadCount(['products', 'orders']);
 
-        $commissionRate = null;
+        $commissionRate = $platformSettings->commissionRate();
         if (Schema::hasTable('commission_schemes')) {
             $rate = DB::table('commission_schemes')
                 ->where('tenant_id', $tenant->id)
                 ->where(function ($query): void {
                     $query->whereNull('valid_to')
-                        ->orWhere('valid_to', '>=', now());
+                        ->orWhere('valid_to', '>', now());
                 })
                 ->orderByDesc('valid_from')
+                ->orderByDesc('id')
                 ->value('commission_rate');
 
             if (is_numeric($rate)) {
@@ -34,7 +36,16 @@ class StoreSettingController extends Controller
             }
         }
 
-        return view('tenant.settings.index', compact('tenant', 'commissionRate'));
+        $taxRate = $platformSettings->taxRate();
+        $serviceFeeRate = $platformSettings->serviceFeeRate();
+
+        return view('tenant.settings.index', compact(
+            'tenant',
+            'commissionRate',
+            'taxRate',
+            'serviceFeeRate',
+            'platformSettings',
+        ));
     }
 
     public function update(Request $request, Tenant $tenant): RedirectResponse

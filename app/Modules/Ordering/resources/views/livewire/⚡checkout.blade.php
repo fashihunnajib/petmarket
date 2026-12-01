@@ -11,6 +11,7 @@ use App\Modules\Ordering\Services\CartService;
 use App\Modules\Ordering\Services\CheckoutService;
 use App\Modules\Ordering\Services\PreOrderScheduler;
 use App\Modules\Ordering\Services\ResolveCustomerSession;
+use App\Support\Settings\PlatformSettings;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cookie;
@@ -201,13 +202,41 @@ new class extends Component
     #[Computed]
     public function taxAmount(): int
     {
-        return (int) round($this->subtotalAmount * 0.10);
+        $settings = app(PlatformSettings::class);
+        $tax = 0;
+        foreach ($this->groupedLines as $group) {
+            $tax += $settings->calculateTax($group['subtotal']);
+        }
+
+        return $tax;
     }
 
     #[Computed]
     public function serviceFeeAmount(): int
     {
-        return (int) round($this->subtotalAmount * 0.02);
+        $settings = app(PlatformSettings::class);
+        $serviceFee = 0;
+        foreach ($this->groupedLines as $group) {
+            $serviceFee += $settings->calculateServiceFee($group['subtotal']);
+        }
+
+        return $serviceFee;
+    }
+
+    #[Computed]
+    public function taxRateLabel(): string
+    {
+        $settings = app(PlatformSettings::class);
+
+        return $settings->formatPercent($settings->taxRatePercent());
+    }
+
+    #[Computed]
+    public function serviceFeeRateLabel(): string
+    {
+        $settings = app(PlatformSettings::class);
+
+        return $settings->formatPercent($settings->serviceFeeRatePercent());
     }
 
     #[Computed]
@@ -604,8 +633,12 @@ new class extends Component
                         </div>
                     @endforeach
                     <div class="flex justify-between px-4 py-2.5">
-                        <dt class="text-zinc-600 dark:text-zinc-400">Pajak + biaya layanan</dt>
-                        <dd class="font-semibold text-zinc-900 dark:text-zinc-100">{{ $rupiah($this->taxAmount + $this->serviceFeeAmount) }}</dd>
+                        <dt class="text-zinc-600 dark:text-zinc-400">Pajak ({{ $this->taxRateLabel }})</dt>
+                        <dd class="font-semibold text-zinc-900 dark:text-zinc-100">{{ $rupiah($this->taxAmount) }}</dd>
+                    </div>
+                    <div class="flex justify-between px-4 py-2.5">
+                        <dt class="text-zinc-600 dark:text-zinc-400">Biaya layanan ({{ $this->serviceFeeRateLabel }})</dt>
+                        <dd class="font-semibold text-zinc-900 dark:text-zinc-100">{{ $rupiah($this->serviceFeeAmount) }}</dd>
                     </div>
                     <div class="flex items-center justify-between bg-white px-4 py-3.5 dark:bg-zinc-900">
                         <dt class="text-base font-extrabold text-zinc-900 dark:text-zinc-100">Total</dt>
