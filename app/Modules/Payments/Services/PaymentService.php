@@ -28,6 +28,7 @@ final class PaymentService
     public function __construct(
         private PaymentGateway $gateway,
         private AuditLogger $audit,
+        private SettlePayment $settle,
     ) {}
 
     /**
@@ -229,6 +230,9 @@ final class PaymentService
             $this->audit->record('payment', $payment->id, 'paid_sandbox', null, [
                 'amount' => $payment->amount,
             ]);
+
+            // Settlement (split allocation -> ledger + saldo + outbox) — idempoten via ledger key.
+            $this->settle->settle($payment);
         });
 
         return $payment;

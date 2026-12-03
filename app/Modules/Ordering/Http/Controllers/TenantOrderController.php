@@ -162,8 +162,15 @@ class TenantOrderController extends Controller
                 }
             }
 
-            // 3. Cairkan pendapatan bersih (net_amount) ke saldo toko saat pesanan selesai
-            if ($previousStatus !== 'completed' && $newStatus === 'completed' && Schema::hasTable('tenant_balances')) {
+            // 3. Cairkan pendapatan bersih (net_amount) ke saldo toko saat pesanan selesai,
+            // hanya jika belum pernah di-settle ke ledger saat pembayaran lunas (mencegah double-credit).
+            $alreadySettledViaLedger = Schema::hasTable('ledger_entries')
+                && DB::table('ledger_entries')
+                    ->where('tenant_order_id', $order->id)
+                    ->where('type', 'sale_credit')
+                    ->exists();
+
+            if ($previousStatus !== 'completed' && $newStatus === 'completed' && ! $alreadySettledViaLedger && Schema::hasTable('tenant_balances')) {
                 $balance = DB::table('tenant_balances')->where('tenant_id', $tenant->id)->first();
                 $netAmount = (int) $order->net_amount;
 

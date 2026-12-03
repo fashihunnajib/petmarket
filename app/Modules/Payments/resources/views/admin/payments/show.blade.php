@@ -56,9 +56,17 @@
                                 <span class="rounded-full border border-amber-300 bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">
                                     MENUNGGU PEMBAYARAN
                                 </span>
+                            @elseif ($payment->status === 'needs_review')
+                                <span class="rounded-full border border-amber-400 bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900">
+                                    PERLU TINJAUAN MANUAL
+                                </span>
+                            @elseif ($payment->status === 'settlement_failed')
+                                <span class="rounded-full border border-orange-400 bg-orange-100 px-3 py-1 text-xs font-bold text-orange-900">
+                                    SETTLEMENT GAGAL (MENUNGGU REPROCESS)
+                                </span>
                             @else
                                 <span class="rounded-full border border-red-300 bg-red-100 px-3 py-1 text-xs font-bold text-red-800">
-                                    {{ strtoupper($payment->status) }}
+                                    {{ strtoupper(str_replace('_', ' ', $payment->status)) }}
                                 </span>
                             @endif
                         </div>
@@ -146,6 +154,72 @@
                         </table>
                     </div>
                 </div>
+
+                {{-- Alokasi Settlement Ledger (UC-10) --}}
+                @if ($allocations->isNotEmpty())
+                    @php
+                        $totalAllocated = (int) $allocations->sum('amount');
+                        $diff = (int) $payment->amount - $totalAllocated;
+                    @endphp
+                    <div class="rounded-sm border border-emerald-400 bg-white p-6 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="text-sm font-bold uppercase tracking-wider text-gray-900">
+                                Alokasi Settlement Ledger (UC-10)
+                            </h3>
+                            <span class="rounded-full px-2.5 py-0.5 text-[11px] font-bold {{ $diff === 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800' }}">
+                                Total Rp {{ number_format($totalAllocated, 0, ',', '.') }} · Selisih Rp {{ number_format($diff, 0, ',', '.') }}
+                            </span>
+                        </div>
+
+                        <div class="overflow-x-auto">
+                            <table class="w-full border-collapse border border-emerald-400 text-xs">
+                                <thead>
+                                    <tr class="border-b border-emerald-400 bg-emerald-50/70 font-bold text-gray-900">
+                                        <th class="border-r border-emerald-400 px-3 py-2 text-left">Penerima</th>
+                                        <th class="border-r border-emerald-400 px-3 py-2 text-right">Subtotal / Basis</th>
+                                        <th class="border-r border-emerald-400 px-3 py-2 text-right">Komisi / Pajak / Fee / Ongkir</th>
+                                        <th class="px-3 py-2 text-right">Alokasi Bersih</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-emerald-300">
+                                    @foreach ($allocations as $allocation)
+                                        <tr>
+                                            <td class="border-r border-emerald-300 px-3 py-2 font-semibold text-gray-900">
+                                                @if ($allocation->recipient === 'platform')
+                                                    Pengelola Platform
+                                                @else
+                                                    {{ $allocation->tenant?->name ?? 'Toko #'.$allocation->tenant_id }}
+                                                @endif
+                                                <span class="block font-mono text-[10px] text-gray-500">{{ $allocation->recipient_key }}</span>
+                                            </td>
+                                            <td class="border-r border-emerald-300 px-3 py-2 text-right">
+                                                Rp {{ number_format((int) $allocation->subtotal_amount, 0, ',', '.') }}
+                                            </td>
+                                            <td class="border-r border-emerald-300 px-3 py-2 text-right text-gray-600">
+                                                @if ($allocation->recipient === 'platform')
+                                                    Komisi Rp {{ number_format((int) $allocation->commission_amount, 0, ',', '.') }}
+                                                    · Pajak Rp {{ number_format((int) $allocation->tax_amount, 0, ',', '.') }}
+                                                    · Fee Rp {{ number_format((int) $allocation->service_fee_amount, 0, ',', '.') }}
+                                                    @if ((int) $allocation->shipping_amount > 0)
+                                                        · Ongkir Rp {{ number_format((int) $allocation->shipping_amount, 0, ',', '.') }}
+                                                    @endif
+                                                    @if ((int) $allocation->rounding_amount !== 0)
+                                                        · Bulat Rp {{ number_format((int) $allocation->rounding_amount, 0, ',', '.') }}
+                                                    @endif
+                                                @else
+                                                    - Rp {{ number_format((int) $allocation->commission_amount, 0, ',', '.') }}
+                                                @endif
+                                            </td>
+                                            <td class="px-3 py-2 text-right font-bold {{ $allocation->recipient === 'platform' ? 'text-amber-700' : 'text-emerald-700' }}">
+                                                Rp {{ number_format((int) $allocation->amount, 0, ',', '.') }}
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                @endif
 
                 {{-- Riwayat Payment Attempts --}}
                 <div class="rounded-sm border border-emerald-400 bg-white p-6 space-y-4">

@@ -190,12 +190,17 @@ new class extends Component
             @endif
 
             @if ($order->status === 'paid')
-                {{-- Mockup Gambar 10.2: State Pembayaran Terverifikasi --}}
-                <div class="space-y-4">
-                    <div class="rounded-xl bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-200" role="status">
-                        <div class="flex items-center gap-2">
-                            <span class="inline-flex size-6 items-center justify-center rounded-md bg-emerald-600 text-xs font-bold text-white">✓</span>
-                            <span>Pembayaran berhasil. Pesanan diteruskan ke toko!</span>
+                {{-- UC-08: State Pembayaran Terverifikasi (sesuai mockup UC-08) --}}
+                <div class="space-y-4" data-test="payment-verified" role="status">
+                    <div class="rounded-xl bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-200">
+                        <div class="flex items-start gap-2.5">
+                            <span class="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-emerald-600 text-xs font-bold text-white" aria-hidden="true">✓</span>
+                            <div>
+                                <p class="font-extrabold">Pembayaran terverifikasi</p>
+                                <p class="mt-0.5 text-xs font-medium text-emerald-800 dark:text-emerald-300">
+                                    Pembayaran berhasil. Pesanan diteruskan ke toko! Callback tervalidasi dan settlement diproses tepat satu kali.
+                                </p>
+                            </div>
                         </div>
                     </div>
 
@@ -228,6 +233,25 @@ new class extends Component
                             </dd>
                         </div>
                     </dl>
+
+                    <p class="text-xs text-zinc-500">
+                        Dana otomatis dipecah ke tiap toko (UC-10) dan pesanan diteruskan ke toko terkait.
+                    </p>
+
+                    <a href="#lacak"
+                        class="flex min-h-11 w-full items-center justify-center rounded-xl bg-emerald-600 text-sm font-bold text-white transition hover:bg-emerald-700">
+                        Lacak pesanan saya →
+                    </a>
+                </div>
+            @elseif ($payment?->status === 'needs_review')
+                <div class="rounded-xl border-l-4 border-amber-500 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900 dark:bg-amber-900/30 dark:text-amber-200"
+                    role="status" data-test="payment-review">
+                    Pembayaran diterima tetapi perlu ditinjau pengelola platform. Mohon hubungi admin/CS.
+                </div>
+            @elseif ($payment?->status === 'settlement_failed')
+                <div class="rounded-xl bg-zinc-100 px-4 py-3 text-sm font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+                    role="status" data-test="payment-processing">
+                    Pembayaran diterima dan sedang diproses. Halaman diperbarui otomatis.
                 </div>
             @elseif ($order->status === 'cancelled')
                 <div class="space-y-3">

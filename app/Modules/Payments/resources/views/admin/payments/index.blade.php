@@ -87,6 +87,9 @@
                             'all' => 'Semua',
                             'pending' => 'Pending',
                             'paid' => 'Lunas (Paid)',
+                            'needs_review' => 'Perlu Tinjau',
+                            'settlement_failed' => 'Gagal Settle',
+                            'refunded' => 'Refund',
                             'failed' => 'Gagal / Batal',
                             'expired' => 'Kedaluwarsa',
                         ];
@@ -188,9 +191,17 @@
                                         <span class="rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800">
                                             Pending
                                         </span>
+                                    @elseif ($payment->status === 'needs_review')
+                                        <span class="rounded-full border border-amber-400 bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-900">
+                                            Perlu Tinjau
+                                        </span>
+                                    @elseif ($payment->status === 'settlement_failed')
+                                        <span class="rounded-full border border-orange-400 bg-orange-100 px-2.5 py-0.5 text-xs font-bold text-orange-900">
+                                            Gagal Settle
+                                        </span>
                                     @else
                                         <span class="rounded-full border border-red-300 bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-800">
-                                            {{ ucfirst($payment->status) }}
+                                            {{ ucfirst(str_replace('_', ' ', $payment->status)) }}
                                         </span>
                                     @endif
                                 </td>

@@ -25,7 +25,7 @@ final class AdminPaymentController extends Controller
     public function index(Request $request): View
     {
         $rawStatus = $request->query('status', 'all');
-        $currentStatus = is_string($rawStatus) && in_array($rawStatus, ['all', 'pending', 'paid', 'failed', 'expired'], true)
+        $currentStatus = is_string($rawStatus) && in_array($rawStatus, ['all', 'pending', 'paid', 'needs_review', 'settlement_failed', 'refunded', 'failed', 'expired'], true)
             ? $rawStatus
             : 'all';
 
@@ -145,6 +145,11 @@ final class AdminPaymentController extends Controller
 
         $attempts = $payment->attempts()->latest('id')->get();
         $events = $payment->events()->latest('id')->get();
+        $allocations = $payment->allocations()
+            ->with('tenant')
+            ->orderByRaw("CASE WHEN recipient = 'platform' THEN 1 ELSE 0 END")
+            ->orderBy('tenant_id')
+            ->get();
         $tenantOrders = TenantOrder::query()
             ->withoutGlobalScope('tenant')
             ->where('order_id', $payment->order_id)
@@ -174,6 +179,7 @@ final class AdminPaymentController extends Controller
             'payment' => $payment,
             'attempts' => $attempts,
             'events' => $events,
+            'allocations' => $allocations,
             'tenantOrders' => $tenantOrders,
             'latestAttempt' => $latestAttempt,
             'isExpired' => $isExpired,
