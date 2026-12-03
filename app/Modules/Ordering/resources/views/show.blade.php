@@ -148,7 +148,7 @@
                         <span>Rp {{ number_format((int) $order->shipping_cost, 0, ',', '.') }}</span>
                     </div>
                     <div class="flex justify-between text-slate-600">
-                        <span>Potongan Komisi Platform</span>
+                        <span>Potongan Komisi Platform ({{ rtrim(rtrim(number_format((float) $order->commission_rate_snapshot * 100, 2, ',', '.'), '0'), ',') }}%)</span>
                         <span class="text-red-500">- Rp {{ number_format((int) $order->commission_amount, 0, ',', '.') }}</span>
                     </div>
                     <div class="flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-emerald-700">

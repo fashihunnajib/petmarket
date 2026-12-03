@@ -129,6 +129,9 @@
                                         </td>
                                         <td class="border-r border-emerald-300 px-3 py-2 text-right text-red-600">
                                             - Rp {{ number_format((int) $to->commission_amount, 0, ',', '.') }}
+                                            <span class="block text-[10px] text-gray-500">
+                                                ({{ rtrim(rtrim(number_format((float) $to->commission_rate_snapshot * 100, 2, ',', '.'), '0'), ',') }}%)
+                                            </span>
                                         </td>
                                         <td class="px-3 py-2 text-right font-bold text-emerald-700">
                                             Rp {{ number_format((int) $to->net_amount, 0, ',', '.') }}

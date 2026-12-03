@@ -144,18 +144,16 @@
                     </div>
                     <div class="py-2.5 flex justify-between">
                         <span class="text-slate-500">Pajak (PPN)</span>
-                        <span class="font-semibold text-slate-800">{{ number_format((float) $tenant->tax_rate * 100, 1, ',', '.') }}%</span>
+                        <span class="font-semibold text-slate-800">{{ $platformSettings->formatPercent($taxRate * 100) }}</span>
                     </div>
                     <div class="py-2.5 flex justify-between">
                         <span class="text-slate-500">Biaya Layanan</span>
-                        <span class="font-semibold text-slate-800">{{ number_format((float) $tenant->service_fee_rate * 100, 1, ',', '.') }}%</span>
+                        <span class="font-semibold text-slate-800">{{ $platformSettings->formatPercent($serviceFeeRate * 100) }}</span>
                     </div>
-                    @if($commissionRate !== null)
-                        <div class="py-2.5 flex justify-between">
-                            <span class="text-slate-500">Komisi Platform</span>
-                            <span class="font-semibold text-slate-800">{{ number_format($commissionRate * 100, 1, ',', '.') }}%</span>
-                        </div>
-                    @endif
+                    <div class="py-2.5 flex justify-between">
+                        <span class="text-slate-500">Komisi Platform</span>
+                        <span class="font-semibold text-slate-800">{{ $platformSettings->formatPercent($commissionRate * 100) }}</span>
+                    </div>
                     <div class="py-2.5 flex justify-between">
                         <span class="text-slate-500">Total Produk / Pesanan</span>
                         <span class="font-semibold text-slate-800">{{ $tenant->products_count }} produk • {{ $tenant->orders_count }} pesanan</span>

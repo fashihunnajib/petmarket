@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Mail\TenantRegisteredMail;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\Settings\PlatformSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -84,17 +85,33 @@ class TenantRegistrationController extends Controller
             $code = 'SHOP-'.strtoupper(Str::random(6));
         } while (Tenant::withTrashed()->where('code', $code)->exists());
 
+        $platformSettings = app(PlatformSettings::class);
+
         /** @var Tenant $tenant */
-        $tenant = DB::transaction(function () use ($user, $tenantName, $slug, $code, $validated): Tenant {
+        $tenant = DB::transaction(function () use ($user, $tenantName, $slug, $code, $validated, $platformSettings): Tenant {
             $tenant = Tenant::create([
                 'name' => $tenantName,
                 'code' => $code,
                 'slug' => $slug,
+                'tax_rate' => number_format($platformSettings->taxRate(), 4, '.', ''),
+                'service_fee_rate' => number_format($platformSettings->serviceFeeRate(), 4, '.', ''),
                 'latitude' => $validated['latitude'] ?? null,
                 'longitude' => $validated['longitude'] ?? null,
-                'max_delivery_radius_km' => $validated['max_delivery_radius_km'] ?? 10,
+                'max_delivery_radius_km' => $validated['max_delivery_radius_km'] ?? $platformSettings->maxDeliveryRadiusKm(),
                 'status' => 'pending',
             ]);
+
+            if (Schema::hasTable('commission_schemes')) {
+                $now = now();
+                DB::table('commission_schemes')->insert([
+                    'tenant_id' => $tenant->id,
+                    'commission_rate' => number_format($platformSettings->commissionRate(), 4, '.', ''),
+                    'valid_from' => $now,
+                    'valid_to' => null,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
 
             if (Schema::hasTable('tenant_balances')) {
                 DB::table('tenant_balances')->insert([

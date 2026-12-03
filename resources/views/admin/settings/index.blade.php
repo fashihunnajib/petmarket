@@ -28,6 +28,9 @@
                     <p class="text-xs text-gray-700 font-medium">
                         Tentukan berapa nilai yang dipotong oleh platform dari setiap transaksi yang berhasil diselesaikan.
                     </p>
+                    <p class="rounded-sm border border-emerald-300 bg-emerald-50/70 px-3 py-2 text-xs text-emerald-900">
+                        Perubahan komisi, pajak, dan biaya layanan langsung diterapkan pada keranjang, checkout, tagihan QRIS, serta pesanan baru. Pesanan lama tetap menggunakan tarif snapshot saat transaksi dibuat.
+                    </p>
 
                     <div class="grid gap-4 pt-2 sm:grid-cols-3">
                         <!-- Nilai Potongan Komisi Platform -->
