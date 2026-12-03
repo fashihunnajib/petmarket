@@ -48,7 +48,10 @@ class SplitPaymentUseCaseTest extends TestCase
     {
         parent::setUp();
         Redis::flushdb();
-        config(['services.qris.webhook_secret' => self::SECRET]);
+        config([
+            'queue.default' => 'sync',
+            'services.qris.webhook_secret' => self::SECRET,
+        ]);
 
         Setting::query()->updateOrCreate(['key' => 'tax_rate'], ['value' => '10']);
         Setting::query()->updateOrCreate(['key' => 'service_fee_rate'], ['value' => '2']);

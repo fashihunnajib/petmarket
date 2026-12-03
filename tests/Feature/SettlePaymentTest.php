@@ -31,6 +31,7 @@ class SettlePaymentTest extends TestCase
     {
         parent::setUp();
         Redis::flushdb();
+        config(['queue.default' => 'sync']);
     }
 
     /**
