@@ -27,7 +27,7 @@
         <livewire:payments::order-payment :order-id="$order->id" />
 
         {{-- Ringkasan Order Induk --}}
-        <div class="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+        <div id="lacak" class="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <p class="text-xs font-medium uppercase tracking-wide text-zinc-500">Nomor Pesanan</p>

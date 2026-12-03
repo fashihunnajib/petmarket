@@ -14,6 +14,14 @@ use Illuminate\Support\Facades\Route;
 final class PortalRoutes
 {
     /**
+     * Route web publik lintas portal (mis. endpoint webhook pembayaran milik modul).
+     */
+    public static function web(Closure|string $routes): void
+    {
+        Route::middleware('web')->group($routes);
+    }
+
+    /**
      * Portal pelanggan (publik, anonim).
      */
     public static function customer(Closure|string $routes): void

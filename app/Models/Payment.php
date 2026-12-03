@@ -9,7 +9,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Pembayaran satu order (platform-scoped; satu payment per order). Uang = integer Rupiah.
- * idempotency_key & payment_reference unik. Status: pending|paid|failed|expired|refunded.
+ * idempotency_key & payment_reference unik.
+ * Status: pending|paid|failed|expired|refunded|needs_review|settlement_failed.
  */
 class Payment extends Model
 {
@@ -45,6 +46,18 @@ class Payment extends Model
     public function events(): HasMany
     {
         return $this->hasMany(PaymentEvent::class);
+    }
+
+    /** @return HasMany<PaymentAllocation, $this> */
+    public function allocations(): HasMany
+    {
+        return $this->hasMany(PaymentAllocation::class);
+    }
+
+    /** @return HasMany<PlatformLedgerEntry, $this> */
+    public function platformLedgerEntries(): HasMany
+    {
+        return $this->hasMany(PlatformLedgerEntry::class);
     }
 
     public function isPaid(): bool

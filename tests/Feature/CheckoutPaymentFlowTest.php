@@ -16,6 +16,7 @@ use App\Modules\Ordering\Services\CartService;
 use App\Modules\Ordering\Services\CheckoutService;
 use App\Modules\Ordering\Services\ResolveTrackedOrder;
 use Carbon\CarbonImmutable;
+use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -260,5 +261,11 @@ class CheckoutPaymentFlowTest extends TestCase
         $this->actingAs($otherCustomer)
             ->get(route('ordering.status', ['order' => $order->public_id]))
             ->assertNotFound();
+    }
+
+    public function test_order_tracking_cookie_is_excluded_from_encryption_by_ordering_module(): void
+    {
+        $this->assertTrue(app(EncryptCookies::class)->isDisabled('order_tracking'));
+        $this->assertFalse(app(EncryptCookies::class)->isDisabled('customer_session'));
     }
 }
