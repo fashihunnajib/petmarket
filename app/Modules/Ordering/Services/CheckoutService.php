@@ -115,7 +115,7 @@ final class CheckoutService
                     'customer_session_id' => $session->id,
                     'checkout_key' => $idempotencyKey,
                     'tracking_token_hash' => $tokenHash,
-                    'status' => $isPickupAtStore ? 'pending' : 'awaiting_payment',
+                    'status' => 'awaiting_payment',
                     'service_mode' => $serviceMode,
                     'subtotal_amount' => 0,
                     'tax_amount' => 0,
@@ -246,15 +246,11 @@ final class CheckoutService
         }
 
         foreach ($line->modifiers as $modifier) {
-            if (! is_array($modifier)) {
-                continue;
-            }
-
             $now = now();
             DB::table('order_item_modifiers')->insert([
                 'order_item_id' => $item->id,
-                'name' => $modifier['name'] ?? '',
-                'price_delta' => $modifier['price_delta'] ?? 0,
+                'name' => $modifier['name'],
+                'price_delta' => $modifier['price_delta'],
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
