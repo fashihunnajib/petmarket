@@ -78,6 +78,9 @@ final class CheckoutService
         $serviceMode = $scheduledAt !== null
             ? CheckoutDetails::PICKUP
             : ($details !== null ? $details->serviceMode : CheckoutDetails::DELIVERY);
+
+        $isPickupAtStore = $serviceMode === CheckoutDetails::PICKUP;
+
         $plainToken = bin2hex(random_bytes(32));
         $tokenHash = hash('sha256', $plainToken);
         $authUserId = auth()->id();
@@ -91,6 +94,7 @@ final class CheckoutService
                 $tokenHash,
                 $scheduledAt,
                 $serviceMode,
+                $isPickupAtStore,
                 $details,
                 $userId
             ): Order {
@@ -117,7 +121,7 @@ final class CheckoutService
                     'tax_amount' => 0,
                     'service_fee_amount' => 0,
                     'grand_total_amount' => 0,
-                    'shipping_address' => $details?->deliveryAddress,
+                    'shipping_address' => $isPickupAtStore ? null : $details?->deliveryAddress,
                     'customer_snapshot' => $customerSnapshot,
                     'placed_at' => $placedAt,
                 ])->save();
@@ -157,7 +161,7 @@ final class CheckoutService
                         'commission_amount' => $commissionAmount,
                         'net_amount' => $netAmount,
                         'grand_total_amount' => $tenantGrandTotal,
-                        'shipping_address' => $details?->deliveryAddress,
+                        'shipping_address' => $isPickupAtStore ? null : $details?->deliveryAddress,
                         'customer_snapshot' => $customerSnapshot,
                         'placed_at' => $placedAt,
                     ])->save();
