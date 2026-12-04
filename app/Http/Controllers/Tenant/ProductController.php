@@ -54,8 +54,15 @@ class ProductController extends Controller
             $query->where('products.type', 'goods');
         }
 
-        if (is_string($search) && $search !== '') {
-            $query->where('products.name', 'like', "%{$search}%");
+        $search = is_string($search) ? trim($search) : '';
+
+        if ($search !== '') {
+            $query->where(function ($subQuery) use ($search): void {
+                $subQuery->where('products.name', 'like', "%{$search}%")
+                    ->orWhere('products.description', 'like', "%{$search}%")
+                    ->orWhere('product_animals.breed', 'like', "%{$search}%")
+                    ->orWhere('product_categories.name', 'like', "%{$search}%");
+            });
         }
 
         if (is_numeric($categoryId)) {
