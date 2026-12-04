@@ -55,10 +55,13 @@
         </select>
 
         <!-- Search Input -->
-        <div class="relative">
+        <div class="relative flex items-center">
             <input type="text" name="search" value="{{ $search }}" placeholder="Cari Produk..." 
-                   class="w-full pl-9 pr-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-700 font-medium focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 shadow-sm">
+                   class="w-full pl-9 pr-14 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-700 font-medium focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 shadow-sm">
             <svg class="w-4 h-4 text-slate-400 absolute left-3 top-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <button type="submit" class="absolute right-1.5 px-2.5 py-1 bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] font-semibold rounded-lg transition">
+                Cari
+            </button>
         </div>
     </form>
 
