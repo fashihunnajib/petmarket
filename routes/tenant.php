@@ -24,11 +24,6 @@ Route::match(['put', 'patch'], '/products/{product}', [ProductController::class,
 Route::patch('/products/{product}/toggle', [ProductController::class, 'toggleStatus'])->name('products.toggle');
 Route::delete('/products/{product}', [ProductController::class, 'destroy'])->name('products.destroy');
 
-// --- MODUL PENARIKAN DANA TENANT ---
-Route::get('/withdrawals', function () {
-    return back()->with('success', 'Fitur Penarikan Dana sedang disiapkan.');
-})->name('withdrawals.index');
-
 // --- MODUL LOKASI & RADIUS ---
 Route::get('/location', [LocationController::class, 'index'])->name('location.index');
 Route::put('/location', [LocationController::class, 'update'])->name('location.update');
