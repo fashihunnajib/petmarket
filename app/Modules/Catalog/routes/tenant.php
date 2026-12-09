@@ -9,7 +9,5 @@ use Illuminate\Support\Facades\Route;
  * dari PortalRoutes) dan difilter global scope TenantContext.
  */
 PortalRoutes::tenant(function (): void {
-    Route::get('/products', [TenantProductController::class, 'index'])->name('products.index');
     Route::get('/products/{product}', [TenantProductController::class, 'show'])->name('products.show');
-    Route::patch('/products/{product}', [TenantProductController::class, 'update'])->name('products.update');
 });
