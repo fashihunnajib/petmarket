@@ -16,10 +16,14 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        User::firstOrNew(['email' => 'test@example.com'])
+            ->forceFill([
+                'name' => 'Test User',
+                'status' => 'active',
+                'password' => Hash::make('password'),
+                'email_verified_at' => now(),
+            ])
+            ->save();
 
         // Akun demo per konteks (Modul 2). Role diformalkan pada Modul 4–5.
         $demo = [
