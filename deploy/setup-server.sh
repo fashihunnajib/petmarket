@@ -13,6 +13,7 @@ export DEBIAN_FRONTEND=noninteractive
 
 APP_DIR="${APP_DIR:-/var/www/petmarket}"
 APP_DOMAIN="${APP_DOMAIN:-petmarket.grapplecore.my.id}"
+APP_PORT="${APP_PORT:-80}"
 REPO_URL="${REPO_URL:-https://github.com/fashihunnajib/petmarket.git}"
 REPO_BRANCH="${REPO_BRANCH:-main}"
 DB_NAME="${DB_NAME:-petmarket}"
@@ -56,7 +57,30 @@ reload_service() {
 }
 
 run_as_www() {
-    su -s /bin/bash www-data -c "cd '${APP_DIR}' && $1"
+    if su -s /bin/bash www-data -c "true" >/dev/null 2>&1; then
+        su -s /bin/bash www-data -c "cd '${APP_DIR}' && $1"
+    else
+        (cd "${APP_DIR}" && bash -lc "$1")
+    fi
+}
+
+stop_mariadb() {
+    if is_systemd; then
+        systemctl stop mariadb >/dev/null 2>&1 || true
+    else
+        service mariadb stop >/dev/null 2>&1 || true
+    fi
+    # Fallback jika service mariadb stop gagal karena ERROR 1698 (unix_socket di sandbox/PRoot)
+    if pgrep -x mariadbd >/dev/null 2>&1 || pgrep -x mysqld >/dev/null 2>&1; then
+        pkill -TERM -x mariadbd >/dev/null 2>&1 || true
+        pkill -TERM -x mysqld >/dev/null 2>&1 || true
+        for _ in $(seq 1 15); do
+            if ! pgrep -x mariadbd >/dev/null 2>&1 && ! pgrep -x mysqld >/dev/null 2>&1; then
+                break
+            fi
+            sleep 1
+        done
+    fi
 }
 
 echo "==> [1/9] Memeriksa lingkungan sistem (arch=${ARCH}, systemd=$(is_systemd && echo yes || echo no))"
@@ -68,6 +92,7 @@ apt-get install -y --no-install-recommends \
     gnupg \
     lsb-release \
     openssl \
+    procps \
     unzip \
     nginx \
     mariadb-server \
@@ -145,13 +170,15 @@ fi
 
 start_service mariadb
 for _ in $(seq 1 15); do
-    if mariadb-admin ping --silent >/dev/null 2>&1; then
+    if bash -c 'exec 3<>/dev/tcp/127.0.0.1/3306' >/dev/null 2>&1; then
         break
     fi
     sleep 1
 done
 
-mariadb <<SQL
+SQL_PROVISION="$(cat <<SQL
+USE mysql;
+FLUSH PRIVILEGES;
 CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE USER IF NOT EXISTS '${DB_USER}'@'127.0.0.1' IDENTIFIED BY '${DB_PASS}';
 CREATE USER IF NOT EXISTS '${DB_USER}'@'localhost' IDENTIFIED BY '${DB_PASS}';
@@ -161,7 +188,29 @@ GRANT ALL PRIVILEGES ON \`${DB_NAME}\`.* TO '${DB_USER}'@'127.0.0.1';
 GRANT ALL PRIVILEGES ON \`${DB_NAME}\`.* TO '${DB_USER}'@'localhost';
 FLUSH PRIVILEGES;
 SQL
+)"
 
+if mariadb -e "SELECT 1;" >/dev/null 2>&1; then
+    printf '%s\n' "${SQL_PROVISION}" | mariadb
+else
+    echo "==> Autentikasi unix_socket root ditolak (umum pada sandbox/PRoot); beralih ke mariadbd --bootstrap"
+    stop_mariadb
+    mkdir -p /run/mysqld
+    chown mysql:mysql /run/mysqld || true
+    printf '%s\n' "${SQL_PROVISION}" | mariadbd --bootstrap --user=mysql
+    start_service mariadb
+    for _ in $(seq 1 15); do
+        if bash -c 'exec 3<>/dev/tcp/127.0.0.1/3306' >/dev/null 2>&1; then
+            break
+        fi
+        sleep 1
+    done
+fi
+
+mariadb -h 127.0.0.1 -P 3306 -u "${DB_USER}" -p"${DB_PASS}" "${DB_NAME}" -e "SELECT 1;" >/dev/null
+
+mkdir -p /run/redis
+chown redis:redis /run/redis || true
 if grep -qE '^bind ' /etc/redis/redis.conf; then
     sed -i -E 's|^bind .*|bind 127.0.0.1 -::1|' /etc/redis/redis.conf
 else
@@ -172,8 +221,8 @@ if grep -qE '^requirepass ' /etc/redis/redis.conf; then
 else
     echo "requirepass ${REDIS_PASS}" >> /etc/redis/redis.conf
 fi
-start_service redis-server
-restart_service redis-server
+start_service redis-server || true
+restart_service redis-server || redis-server /etc/redis/redis.conf --daemonize yes
 for _ in $(seq 1 10); do
     if redis-cli -a "${REDIS_PASS}" --no-auth-warning ping 2>/dev/null | grep -q PONG; then
         break
@@ -247,14 +296,17 @@ run_as_www "php artisan optimize"
 echo "==> [8/9] Memasang konfigurasi Nginx & Supervisor"
 sed \
     -e "s|__APP_DOMAIN__|${APP_DOMAIN}|g" \
+    -e "s|__APP_PORT__|${APP_PORT}|g" \
     -e "s|__PHP_FPM_SOCK__|${PHP_FPM_SOCK}|g" \
     "${APP_DIR}/deploy/nginx-petmarket.conf" > /etc/nginx/sites-available/petmarket
 
 rm -f /etc/nginx/sites-enabled/default
 ln -sfn /etc/nginx/sites-available/petmarket /etc/nginx/sites-enabled/petmarket
 nginx -t
-start_service nginx
-reload_service nginx
+if ! (start_service nginx && reload_service nginx); then
+    echo "[ERROR] Nginx gagal start pada 127.0.0.1:${APP_PORT}. Jika port <1024 dibatasi sandbox, jalankan ulang dengan APP_PORT=8081 lalu arahkan Cloudflare Tunnel ke http://127.0.0.1:8081" >&2
+    exit 1
+fi
 
 cp "${APP_DIR}/deploy/supervisor-petmarket.conf" /etc/supervisor/conf.d/petmarket.conf
 start_service supervisor
@@ -272,9 +324,11 @@ supervisorctl restart petmarket-worker:* petmarket-reverb petmarket-scheduler ||
 cat > /usr/local/bin/petmarket-services-up.sh <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
-mkdir -p /run/php
+mkdir -p /run/php /run/mysqld /run/redis
+chown mysql:mysql /run/mysqld || true
+chown redis:redis /run/redis || true
 service mariadb start || true
-service redis-server start || true
+service redis-server start || redis-server /etc/redis/redis.conf --daemonize yes || true
 service ${PHP_FPM_SERVICE} start || true
 service nginx start || true
 service supervisor start || true
@@ -321,5 +375,5 @@ fi
 
 echo ""
 echo "==> Cek kesehatan lokal:"
-curl -sS -o /dev/null -w "Health /up -> HTTP %{http_code}\n" -H "Host: ${APP_DOMAIN}" -H "X-Forwarded-Proto: https" http://127.0.0.1/up
+curl -sS -o /dev/null -w "Health /up -> HTTP %{http_code}\n" -H "Host: ${APP_DOMAIN}" -H "X-Forwarded-Proto: https" "http://127.0.0.1:${APP_PORT}/up"
 supervisorctl status || true

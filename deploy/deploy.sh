@@ -19,7 +19,11 @@ is_systemd() {
 }
 
 run_as_www() {
-    su -s /bin/bash www-data -c "cd '${APP_DIR}' && $1"
+    if su -s /bin/bash www-data -c "true" >/dev/null 2>&1; then
+        su -s /bin/bash www-data -c "cd '${APP_DIR}' && $1"
+    else
+        (cd "${APP_DIR}" && bash -lc "$1")
+    fi
 }
 
 cd "${APP_DIR}"

@@ -166,6 +166,13 @@ bash /var/www/petmarket/deploy/deploy.sh
 
 ## Troubleshooting
 
+- **Sandbox membatasi port `< 1024` (Nginx gagal bind port `80`)**:
+  Jalankan ulang setup dengan `APP_PORT=8081` lalu ubah target URL di Cloudflare Zero Trust Tunnel menjadi `http://127.0.0.1:8081`:
+  ```bash
+  APP_PORT=8081 CF_TUNNEL_TOKEN="TEMPEL_TOKEN_DI_SINI" bash /var/www/petmarket/deploy/setup-server.sh
+  ```
+- **Error `ERROR 1698 (28000): Access denied for user 'root'@'localhost'` pada MariaDB**:
+  Skrip `setup-server.sh` sudah otomatis menangani ini dengan fallback `mariadbd --bootstrap --user=mysql` dan mengakses database memakai user aplikasi `petmarket` melalui TCP `127.0.0.1:3306`.
 - **Sandbox non-`systemd` baru saja restart dan website tidak merespons (`502` / Cloudflare `1033`)**:
   Jalankan helper berikut untuk menyalakan kembali semua service sekaligus:
   ```bash
