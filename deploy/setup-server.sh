@@ -131,6 +131,9 @@ if [ "${NODE_MAJOR}" -lt 22 ]; then
     curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
     apt-get install -y nodejs
 fi
+if ! command -v npm >/dev/null 2>&1; then
+    apt-get install -y --no-install-recommends npm
+fi
 
 if ! command -v cloudflared >/dev/null 2>&1; then
     case "${ARCH}" in
