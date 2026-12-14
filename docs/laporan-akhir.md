@@ -118,7 +118,7 @@ Untuk mengatasi permasalahan tersebut, dikembangkan **PetMarket**, sebuah aplika
 ### 1.6 Metode Pengembangan dan Kolaborasi Tim
 
 Pengembangan diawali dengan penyusunan dokumen **SRS** mengacu standar **ISO/IEC/IEEE 29148:2018** serta perancangan basis data awal (**ERD Fase 0**). Implementasi dijalankan secara iteratif dengan pembagian tanggung jawab berdasarkan domain modul (*Modular Monolith*) pada repositori GitHub `fashihunnajib/petmarket`:
-- Setiap fitur dikerjakan pada *feature branch* terpisah dan digabungkan ke branch `main` melalui mekanisme **Pull Request** (tercatat 44 *PR merge* hingga PR #48 dan 127 commit pada branch terbaru `feature/db`).
+- Setiap fitur dikerjakan pada *feature branch* terpisah dan digabungkan ke branch `main` melalui mekanisme **Pull Request** (tercatat 49 Pull Request tertutup/digabungkan hingga PR #49 dan 127 commit termasuk perbaikan akhir branch `feature/db`).
 - Kualitas kode dijaga secara otomatis oleh *workflow* **GitHub Actions CI** (`.github/workflows/tests.yml`) yang menjalankan `composer ci:check` — mencakup **Laravel Pint** (*code style*), **PHPStan / Larastan** (*static analysis*), dan **PHPUnit** terhadap instance **MariaDB** nyata.
 
 ### 1.7 Sistematika Penulisan
@@ -342,7 +342,7 @@ Keamanan lintas-peran dan isolasi *multi-tenant* ditegakkan secara berlapis mela
 
 | Anggota | Nama Lengkap & NIM | Cakupan Fitur / Modul Utama | Bukti PR / Commit |
 | :-: | :--- | :--- | :--- |
-| 1 | **Ahmad Fashihun Najib** (`362558302002`) | Fondasi Laravel 13 & Modular Monolith, Skema Basis Data & Seeder, Isolasi `TenantContext`, Modul Pembayaran QRIS Dinamis, Webhook Idempoten HMAC, Split Settlement/Ledger/Outbox, Pembatasan Checkout Anonim, Perbaikan ENUM `good` & Tambahan Feature Tests, serta Deployment Produksi (Altare.gg + Cloudflare Tunnel) | PR #15, #23, #35, #36, #41, #43, #47, #48, branch `feature/db` (54 commits) |
+| 1 | **Ahmad Fashihun Najib** (`362558302002`) | Fondasi Laravel 13 & Modular Monolith, Skema Basis Data & Seeder, Isolasi `TenantContext`, Modul Pembayaran QRIS Dinamis, Webhook Idempoten HMAC, Split Settlement/Ledger/Outbox, Pembatasan Checkout Anonim, Perbaikan ENUM `good` & Tambahan Feature Tests, serta Deployment Produksi (Altare.gg + Cloudflare Tunnel) | PR #15, #23, #35, #36, #41, #43, #47, #48, #49 (54 commits) |
 | 2 | **Faturrachman Wiguna** (`362558302078`) | Portal Admin (Dashboard, CRUD & Verifikasi Tenant, Settings, Withdrawals), Portal Tenant (Dashboard KPI, CRUD Produk, Lokasi & Radius, Pengaturan Toko, Pesanan Tenant, Saldo & Rekening Bank, Penarikan Dana + Payout Webhook), Alur Buka Toko Mandiri & Notifikasi Email (`TenantRegisteredMail`, `TenantApprovedMail`, `TenantSuspendedMail`), Pembaruan UI | PR #12, #13, #14, #18, #20, #21, #22, #26, #27, #29, #33, #37, #39, #44, #45 (41 commits) |
 | 3 | **Freza M. Akbar Azizi** (`362558302076`) | Modul Ordering: Fitur Keranjang Belanja (`CartService`, Livewire `cart`), Fitur Checkout Lintas-Tenant (`CheckoutService`, Livewire `checkout`), Pengaturan Alamat & Pengiriman, Pembaruan UI Keranjang/Checkout, Perbaikan PHPUnit & Lint | PR #19, #25, #28, #32, #34, #40, #42 (18 commits) |
 | 4 | **Stephanus Kurnia Lesmana** (`362558302075`) | Modul Catalog: Katalog Produk Publik Multi-Tenant (`PublicCatalogController`, `PublicCatalogQuery`, `menu-catalog`), Autentikasi Pelanggan & Sesi Keranjang Tamu (`CustomerSession`), Perbaikan CI & Modular Foundation Test | PR #17, #31 (12 commits) |
@@ -519,7 +519,7 @@ Cakupan utama 39 berkas pengujian PHPUnit meliputi:
 
 ### 4.7 Rekap Kontribusi Tim
 
-Berdasarkan riwayat repositori Git `fashihunnajib/petmarket` (per 14 Desember 2026, total **127 commit** dan **44 Pull Request merge**):
+Berdasarkan riwayat repositori Git `fashihunnajib/petmarket` (per 14 Desember 2026, total **127 commit** dan **49 Pull Request tertutup/digabungkan hingga PR #49**):
 
 | Anggota | NIM | Jumlah Commit | Fokus Kontribusi Terukur |
 | :--- | :--- | :-: | :--- |
