@@ -22,8 +22,8 @@
            class="px-4 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap {{ $type === 'animal' ? 'bg-emerald-500 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200' }}">
             Hewan ({{ $countHewan }})
         </a>
-        <a href="{{ route('tenant.products.index', ['tenant' => $tenant->slug ?? $tenant->id, 'type' => 'goods']) }}" 
-           class="px-4 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap {{ $type === 'goods' ? 'bg-emerald-500 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200' }}">
+        <a href="{{ route('tenant.products.index', ['tenant' => $tenant->slug ?? $tenant->id, 'type' => 'good']) }}" 
+           class="px-4 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap {{ $type === 'good' ? 'bg-emerald-500 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200' }}">
             Barang ({{ $countBarang }})
         </a>
     </div>

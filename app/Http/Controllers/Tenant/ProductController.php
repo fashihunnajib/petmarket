@@ -33,7 +33,7 @@ class ProductController extends Controller
 
         $countSemua = DB::table('products')->where('tenant_id', $tenant->id)->count();
         $countHewan = DB::table('products')->where('tenant_id', $tenant->id)->where('type', 'animal')->count();
-        $countBarang = DB::table('products')->where('tenant_id', $tenant->id)->where('type', 'goods')->count();
+        $countBarang = DB::table('products')->where('tenant_id', $tenant->id)->where('type', 'good')->count();
 
         $query = DB::table('products')
             ->leftJoin('product_categories', 'products.category_id', '=', 'product_categories.id')
@@ -50,8 +50,8 @@ class ProductController extends Controller
 
         if ($type === 'animal') {
             $query->where('products.type', 'animal');
-        } elseif ($type === 'goods') {
-            $query->where('products.type', 'goods');
+        } elseif ($type === 'good') {
+            $query->where('products.type', 'good');
         }
 
         $search = is_string($search) ? trim($search) : '';
@@ -146,7 +146,7 @@ class ProductController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'type' => ['required', Rule::in(['animal', 'goods'])],
+            'type' => ['required', Rule::in(['animal', 'good'])],
             'category_id' => ['required', $categoryRule],
             'base_price' => ['required', 'numeric', 'min:0'],
             'stock_qty' => ['required', 'integer', 'min:0'],
@@ -277,7 +277,7 @@ class ProductController extends Controller
 
         $validated = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:255'],
-            'type' => ['sometimes', 'required', Rule::in(['animal', 'goods'])],
+            'type' => ['sometimes', 'required', Rule::in(['animal', 'good'])],
             'category_id' => ['sometimes', 'required', $categoryRule],
             'base_price' => ['sometimes', 'required', 'numeric', 'min:0'],
             'stock_qty' => ['sometimes', 'required', 'integer', 'min:0'],

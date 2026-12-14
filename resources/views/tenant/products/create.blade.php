@@ -80,7 +80,7 @@
                                     class="py-2.5 px-4 rounded-xl text-xs font-bold border transition-all bg-emerald-500 text-white border-emerald-500 shadow-sm">
                                 Hewan Hidup
                             </button>
-                            <button type="button" onclick="setJenisProduk('goods')" id="btnTypeGoods" 
+                            <button type="button" onclick="setJenisProduk('good')" id="btnTypeGoods" 
                                     class="py-2.5 px-4 rounded-xl text-xs font-bold border transition-all bg-white text-slate-600 border-slate-200 hover:bg-slate-50">
                                 Barang
                             </button>

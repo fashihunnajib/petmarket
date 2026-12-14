@@ -37,7 +37,7 @@
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Tipe Produk *</label>
                     <select id="product-type" name="type" required class="w-full px-3.5 py-2 text-xs border border-slate-200 rounded-xl bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500">
                         <option value="animal" {{ old('type', $product->type) == 'animal' ? 'selected' : '' }}>Hewan Hidup</option>
-                        <option value="goods" {{ old('type', $product->type) == 'goods' ? 'selected' : '' }}>Barang / Produk Fisik</option>
+                        <option value="good" {{ old('type', $product->type) == 'good' ? 'selected' : '' }}>Barang / Produk Fisik</option>
                     </select>
                 </div>
             </div>
