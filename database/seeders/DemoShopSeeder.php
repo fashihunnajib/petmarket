@@ -257,6 +257,7 @@ class DemoShopSeeder extends Seeder
                         'name' => $item['name'],
                     ]))->forceFill([
                         'category_id' => $category->id,
+                        'type' => 'animal',
                         'base_price' => $item['base_price'],
                         'stock_qty' => $item['stock_qty'],
                         'is_available' => true,
@@ -283,6 +284,7 @@ class DemoShopSeeder extends Seeder
                         'name' => $item['name'],
                     ]))->forceFill([
                         'category_id' => $category->id,
+                        'type' => 'good',
                         'base_price' => $item['base_price'],
                         'stock_qty' => $item['stock_qty'],
                         'is_available' => true,
